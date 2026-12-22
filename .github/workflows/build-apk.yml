@@ -27,22 +27,51 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platform-tools
-            platforms;android-37.0
-            build-tools;37.0.0
-            build-tools;36.0.0
-
-      - name: Accept Android SDK licenses and verify API 37
+      - name: Configure preinstalled Android SDK and API 37
         shell: bash
         run: |
-          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          yes | sdkmanager --licenses >/dev/null || true
-          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ]; then
-            sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using Android SDK at: $SDK_ROOT"
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "ERROR: Android SDK directory not found at $SDK_ROOT"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found under $SDK_ROOT/cmdline-tools"
+            ls -la "$SDK_ROOT" "$SDK_ROOT/cmdline-tools" || true
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+
+          # Accept licenses without failing on SIGPIPE from `yes`
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+
+          # Install only missing required packages
+          if [ ! -d "$SDK_ROOT/platform-tools" ]; then
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools"
+          fi
+          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+            if ! "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.0"; then
+              echo "Retrying with platforms;android-37..."
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37"
+            fi
+          fi
+          if [ ! -d "$SDK_ROOT/build-tools/37.0.0" ]; then
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "build-tools;37.0.0"
+          fi
+          if [ ! -d "$SDK_ROOT/build-tools/36.0.0" ]; then
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "build-tools;36.0.0" || true
           fi
           if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
             ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"

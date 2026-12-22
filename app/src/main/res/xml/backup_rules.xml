@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Exclude internal auth/App Check stores, while backing up workout/nutrition database and user prefs -->
-    <exclude domain="sharedpref" path="." />
+    <!-- Only explicitly included files are backed up; internal auth/App Check sharedprefs are omitted automatically -->
     <include domain="database" path="coach_gym_offline.db" />
     <include domain="database" path="coach_gym_offline.db-shm" />
     <include domain="database" path="coach_gym_offline.db-wal" />

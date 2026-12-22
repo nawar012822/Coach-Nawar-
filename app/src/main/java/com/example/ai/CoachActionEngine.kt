@@ -1,5 +1,6 @@
 package com.example.ai
 
+import android.util.Log
 import com.example.data.model.ActivityLevel
 import com.example.data.model.AppTab
 import com.example.data.model.FitnessGoal
@@ -64,6 +65,8 @@ object CoachActionParser {
                 } else {
                     parseSingle(JSONObject(jsonRaw))?.let(actions::add)
                 }
+            }.onFailure { e ->
+                Log.w("CoachActionParser", "Ignoring malformed action JSON block", e)
             }
         }
         val clean = raw

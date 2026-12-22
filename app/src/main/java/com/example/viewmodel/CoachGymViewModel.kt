@@ -508,6 +508,16 @@ class CoachGymViewModel(application: Application) : AndroidViewModel(application
         profileSyncJob = viewModelScope.launch {
             val previousUid = prefs.getLastUserUid()
             if (previousUid.isNotEmpty() && previousUid != user.uid) {
+                val previousAvatar = prefs.userProfile.first().localAvatarPath
+                deleteLocalAvatarIfAny(getApplication(), previousAvatar)
+                db.withTransaction {
+                    workoutDao.clearAllSetLogs()
+                    nutritionDao.clearAllMeals()
+                    nutritionDao.clearAllWaterLogs()
+                    nutritionDao.clearAllManualHealthLogs()
+                    nutritionDao.clearAllWeightLogs()
+                    chatDao.clearAll()
+                }
                 prefs.clearAccountProfile()
             }
             prefs.saveLastUserUid(user.uid)
@@ -633,16 +643,18 @@ class CoachGymViewModel(application: Application) : AndroidViewModel(application
         runCatching {
             val uid = activeUserId
             if (uid != null) {
-                profileRepo.deleteProfile(uid)
+                profileRepo.deleteProfile(uid).getOrThrow()
             }
             val currentLocalAvatar = prefs.userProfile.first().localAvatarPath
             deleteLocalAvatarIfAny(getApplication(), currentLocalAvatar)
-            workoutDao.clearAllSetLogs()
-            nutritionDao.clearAllMeals()
-            nutritionDao.clearAllWaterLogs()
-            nutritionDao.clearAllManualHealthLogs()
-            nutritionDao.clearAllWeightLogs()
-            chatDao.clearAll()
+            db.withTransaction {
+                workoutDao.clearAllSetLogs()
+                nutritionDao.clearAllMeals()
+                nutritionDao.clearAllWaterLogs()
+                nutritionDao.clearAllManualHealthLogs()
+                nutritionDao.clearAllWeightLogs()
+                chatDao.clearAll()
+            }
             prefs.clearAccountProfile()
             prefs.saveLastUserUid("")
             profileSyncJob?.cancel()
@@ -726,6 +738,7 @@ class CoachGymViewModel(application: Application) : AndroidViewModel(application
 
     // === Health Connect + Manual Fallback ===
     fun refreshHealthConnect() {
+        if (isRefreshingHealth.value) return
         viewModelScope.launch {
             isRefreshingHealth.value = true
             try {
@@ -981,22 +994,21 @@ class CoachGymViewModel(application: Application) : AndroidViewModel(application
      * All historical SetLogs remain intact because logs are keyed by exerciseId.
      */
     fun shiftEntireSchedule(deltaDays: Int) {
-        if (activeCycleLength != 7) {
-            viewModelScope.launch {
-                val len = prefs.cycleLength.first()
+        viewModelScope.launch {
+            val len = prefs.cycleLength.first()
+            if (len != 7) {
                 val anchor = runCatching { LocalDate.parse(prefs.cycleAnchor.first()) }.getOrDefault(_todayDate.value)
-                prefs.saveCycle(len, anchor.plusDays(deltaDays.toLong()).toString())
+                val newAnchor = anchor.plusDays(deltaDays.toLong()).toString()
+                prefs.saveCycle(len, newAnchor)
                 prefs.saveOverrideTodayDayIndex(-1)
-                val slot = cycleSlotFor(_todayDate.value, len, prefs.cycleAnchor.first())
+                val slot = cycleSlotFor(_todayDate.value, len, newAnchor)
                 _selectedDayIndex.value = slot
                 reapplyReminders(reminderSettings.value, dayIndex = slot)
                 postMessage("تم تعديل الدورة • النهاردة: ${workoutDays.value.firstOrNull { it.dayIndex == slot }?.titleAr.orEmpty()}")
+                return@launch
             }
-            return
-        }
-        val shift = ((deltaDays % 7) + 7) % 7
-        if (shift == 0) return
-        viewModelScope.launch {
+            val shift = ((deltaDays % 7) + 7) % 7
+            if (shift == 0) return@launch
             val currentDays = workoutDao.getAllDaysOnce()
             val currentPlans = workoutDao.getAllPlanExercisesOnce()
             if (currentDays.isEmpty()) return@launch

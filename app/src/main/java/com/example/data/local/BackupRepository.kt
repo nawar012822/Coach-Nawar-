@@ -384,33 +384,33 @@ class BackupRepository(
                 if (days.isNotEmpty()) {
                     workoutDao.upsertDays(days)
                 }
-                if (plans.isNotEmpty()) {
+                if (root.has("planExercises")) {
                     workoutDao.clearAllPlanExercises()
-                    workoutDao.insertPlanExercises(plans)
+                    if (plans.isNotEmpty()) workoutDao.insertPlanExercises(plans)
                 }
-                if (setLogs.isNotEmpty()) {
+                if (root.has("setLogs")) {
                     workoutDao.clearAllSetLogs()
-                    workoutDao.insertSetLogs(setLogs)
+                    if (setLogs.isNotEmpty()) workoutDao.insertSetLogs(setLogs)
                 }
-                if (meals.isNotEmpty()) {
+                if (root.has("meals")) {
                     nutritionDao.clearAllMeals()
-                    nutritionDao.insertMeals(meals)
+                    if (meals.isNotEmpty()) nutritionDao.insertMeals(meals)
                 }
-                if (waterLogs.isNotEmpty()) {
+                if (root.has("waterLogs")) {
                     nutritionDao.clearAllWaterLogs()
-                    nutritionDao.upsertWaterLogs(waterLogs)
+                    if (waterLogs.isNotEmpty()) nutritionDao.upsertWaterLogs(waterLogs)
                 }
-                if (healthLogs.isNotEmpty()) {
+                if (root.has("manualHealthLogs")) {
                     nutritionDao.clearAllManualHealthLogs()
-                    nutritionDao.upsertManualHealthLogs(healthLogs)
+                    if (healthLogs.isNotEmpty()) nutritionDao.upsertManualHealthLogs(healthLogs)
                 }
-                if (weightLogs.isNotEmpty()) {
+                if (root.has("bodyWeightLogs")) {
                     nutritionDao.clearAllWeightLogs()
-                    nutritionDao.upsertWeightLogs(weightLogs)
+                    if (weightLogs.isNotEmpty()) nutritionDao.upsertWeightLogs(weightLogs)
                 }
-                if (messages.isNotEmpty()) {
+                if (root.has("chatMessages")) {
                     chatDao.clearAll()
-                    chatDao.insertMessages(messages)
+                    if (messages.isNotEmpty()) chatDao.insertMessages(messages)
                 }
             }
 
