@@ -11,7 +11,6 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
-import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -51,11 +50,17 @@ sealed interface SignInResult {
     data class Error(val messageAr: String) : SignInResult
 }
 
+private fun resolveDefaultWebClientId(context: Context): String? {
+    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+    if (resId == 0) return null
+    return runCatching { context.getString(resId) }.getOrNull()?.takeIf { it.isNotBlank() }
+}
+
 suspend fun attemptSilentGoogleSignIn(context: Context): FirebaseUser? {
     val auth = Firebase.auth
     if (auth.currentUser != null) return auth.currentUser
     val activity = context.findActivity() ?: return null
-    val webClientId = runCatching { context.getString(R.string.default_web_client_id) }.getOrNull()
+    val webClientId = resolveDefaultWebClientId(context)
     if (webClientId.isNullOrBlank()) return null
 
     return try {
@@ -95,7 +100,7 @@ suspend fun attemptSilentGoogleSignIn(context: Context): FirebaseUser? {
 suspend fun signInWithGoogleInteractive(context: Context): SignInResult {
     val activity = context.findActivity()
         ?: return SignInResult.Error("تعذّر فتح نافذة تسجيل الدخول الآن.")
-    val webClientId = runCatching { context.getString(R.string.default_web_client_id) }.getOrNull()
+    val webClientId = resolveDefaultWebClientId(context)
     if (webClientId.isNullOrBlank()) {
         return SignInResult.Error("إعدادات Google غير مكتملة بعد (default_web_client_id مفقود).")
     }
