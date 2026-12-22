@@ -19,49 +19,105 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          packages: "platform-tools platforms;android-37.0 build-tools;36.0.0"
+          packages: |
+            platform-tools
+            platforms;android-37.0
+            build-tools;37.0.0
+            build-tools;36.0.0
 
-      - name: Ensure debug keystore exists
+      - name: Accept Android SDK licenses and verify API 37
         shell: bash
         run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              tr -d '[:space:]' < debug.keystore.base64 | base64 --decode > debug.keystore
-            else
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -keypass android \
-                -alias androiddebugkey \
-                -dname "CN=Android Debug,O=Android,C=US" \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000
-            fi
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | sdkmanager --licenses >/dev/null || true
+          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ]; then
+            sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          fi
+          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
+          fi
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
+
+      - name: Ensure .env.example exists for Secrets Gradle Plugin
+        shell: bash
+        run: |
+          if [ ! -f .env.example ]; then
+            cat <<'EOF' > .env.example
+          # Copy this file to .env and fill in any required keys.
+          # This app uses Firebase AI Logic (Gemini) via google-services.json, so no API key is required for AI features.
+          # GEMINI_API_KEY=your_api_key_here
+          EOF
+            echo "Created fallback .env.example"
           fi
 
+      - name: Ensure valid debug keystore exists
+        shell: bash
+        run: |
+          generate_debug_keystore() {
+            rm -f debug.keystore
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storepass android \
+              -keypass android \
+              -alias androiddebugkey \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000
+          }
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 --decode > debug.keystore || true
+          fi
+          if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android >/dev/null 2>&1; then
+            echo "Generating fresh debug.keystore"
+            generate_debug_keystore
+          fi
+          keytool -list -keystore debug.keystore -storepass android | head -n 5
+
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        env:
+          JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8"
+        run: |
+          ./gradlew assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2
+
+      - name: Diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "=== Java ==="
+          java -version
+          echo "=== Memory & Disk ==="
+          free -h || true
+          df -h || true
+          echo "=== Project Root Files ==="
+          ls -la
+          echo "=== Android SDK ==="
+          ls -la "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" || true
 
       - name: Upload Debug APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
