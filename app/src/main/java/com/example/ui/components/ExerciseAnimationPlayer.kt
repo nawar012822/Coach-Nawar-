@@ -1,5 +1,16 @@
 package com.example.ui.components
 
+import android.content.Context
+import coil.ImageLoader
+import coil.compose.AsyncImagePainter
+import coil.compose.rememberAsyncImagePainter
+import coil.disk.DiskCache
+import coil.request.CachePolicy
+import coil.request.ImageRequest
+import com.example.data.local.SeedData
+import java.io.File
+import kotlinx.coroutines.delay
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -123,6 +134,38 @@ fun exactStudioPhotoForExercise(exerciseId: String): Int? = when (exerciseId) {
 }
 
 /**
+ * Dedicated Coil loader for Free Exercise DB illustrations.
+ *
+ * Using filesDir instead of cacheDir keeps downloaded frames across ordinary OS cache cleanup.
+ * Both start/end frames are requested when the exercise player opens and remain disk-cached.
+ */
+private object FreeExerciseDbImageLoader {
+    @Volatile
+    private var instance: ImageLoader? = null
+
+    fun get(context: Context): ImageLoader {
+        instance?.let { return it }
+        return synchronized(this) {
+            instance ?: run {
+                val appContext = context.applicationContext
+                ImageLoader.Builder(appContext)
+                    .respectCacheHeaders(false)
+                    .diskCache {
+                        val directory = File(appContext.filesDir, "free_exercise_db_image_cache")
+                        if (!directory.exists()) directory.mkdirs()
+                        DiskCache.Builder()
+                            .directory(directory)
+                            .maxSizeBytes(128L * 1024L * 1024L)
+                            .build()
+                    }
+                    .build()
+                    .also { instance = it }
+            }
+        }
+    }
+}
+
+/**
  * Interactive dual-keyframe coaching player showing HOW to use each gym machine:
  * - Cross-fades smoothly between real START and PEAK studio illustrations when both exist
  * - Draws an animated directional travel path + moving bead showing pull/push vector
@@ -137,6 +180,61 @@ fun ExerciseAnimationPlayer(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val remoteImageLoader = remember(context) { FreeExerciseDbImageLoader.get(context) }
+    val remoteStartUrl = remember(exerciseId) { SeedData.freeExerciseDbImageUrl(exerciseId, 0) }
+    val remoteEndUrl = remember(exerciseId) { SeedData.freeExerciseDbImageUrl(exerciseId, 1) }
+    val remoteStartRequest = remember(context, remoteStartUrl) {
+        remoteStartUrl?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .networkCachePolicy(CachePolicy.ENABLED)
+                .crossfade(150)
+                .build()
+        }
+    }
+    val remoteEndRequest = remember(context, remoteEndUrl) {
+        remoteEndUrl?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .networkCachePolicy(CachePolicy.ENABLED)
+                .crossfade(150)
+                .build()
+        }
+    }
+    // Both requests begin together, so the two frames can be cached on the first online visit.
+    val remoteStartPainter = rememberAsyncImagePainter(
+        model = remoteStartRequest,
+        imageLoader = remoteImageLoader
+    )
+    val remoteEndPainter = rememberAsyncImagePainter(
+        model = remoteEndRequest,
+        imageLoader = remoteImageLoader
+    )
+    val remoteStartReady = remoteStartPainter.state is AsyncImagePainter.State.Success
+    val remoteEndReady = remoteEndPainter.state is AsyncImagePainter.State.Success
+    var showRemoteEndFrame by remember(exerciseId) { mutableStateOf(false) }
+
+    LaunchedEffect(exerciseId, remoteStartUrl, remoteEndUrl) {
+        showRemoteEndFrame = false
+        if (remoteStartUrl == null || remoteEndUrl == null) return@LaunchedEffect
+        while (true) {
+            delay(1_200L)
+            showRemoteEndFrame = !showRemoteEndFrame
+        }
+    }
+
+    val remoteFramePainter = when {
+        showRemoteEndFrame && remoteEndReady -> remoteEndPainter
+        !showRemoteEndFrame && remoteStartReady -> remoteStartPainter
+        remoteStartReady -> remoteStartPainter
+        remoteEndReady -> remoteEndPainter
+        else -> null
+    }
+
     val peakPhoto = remember(exerciseId) { exactStudioPhotoForExercise(exerciseId) }
     val startPhoto = remember(exerciseId) { startStudioPhotoForExercise(exerciseId) }
     val hasDualKeyframes = startPhoto != null && peakPhoto != null
@@ -359,6 +457,19 @@ fun ExerciseAnimationPlayer(
                             drawStudioBackdrop(showGrid = true)
                             drawMachineExercise(exerciseId, t, phaseColor, showGuides = true)
                         }
+                    }
+
+                    // Keep existing local studio art / Canvas underneath until a remote frame succeeds.
+                    if (!useKinematicView && remoteFramePainter != null) {
+                        Image(
+                            painter = remoteFramePainter,
+                            contentDescription = "الحركة الحقيقية للتمرين $muscleGroupAr",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(8.dp)
+                                .testTag("free_exercise_db_frame")
+                        )
                     }
 
                     // Top Status Row
