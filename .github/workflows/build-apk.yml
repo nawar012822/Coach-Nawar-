@@ -73,9 +73,6 @@ jobs:
           if [ ! -d "$SDK_ROOT/build-tools/36.0.0" ]; then
             "$SDKMANAGER" --sdk_root="$SDK_ROOT" "build-tools;36.0.0" || true
           fi
-          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
-            ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
-          fi
           ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
       - name: Ensure .env.example exists for Secrets Gradle Plugin
@@ -121,20 +118,32 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build Debug APK
+        shell: bash
         env:
           JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8"
         run: |
+          set -o pipefail
           ./gradlew assembleDebug \
             --no-daemon \
             --no-configuration-cache \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2
+            -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2 2>&1 | tee gradle-build.log
 
       - name: Diagnostics on failure
         if: failure()
         shell: bash
         run: |
+          echo "=== EXACT ERROR SUMMARY ==="
+          if [ -f gradle-build.log ]; then
+            grep -nE "FAILURE:|What went wrong|Execution failed|^> |Caused by:|^e: |OutOfMemory|ERROR:" gradle-build.log | head -n 60 || true
+            SUMMARY="$(grep -m 1 -E "What went wrong|Execution failed|Caused by:|^e: |OutOfMemory" gradle-build.log || true)"
+            if [ -n "$SUMMARY" ]; then
+              echo "::error::Build failure cause: $SUMMARY"
+            fi
+          else
+            echo "gradle-build.log not found (failed before Gradle started)"
+          fi
           echo "=== Java ==="
           java -version
           echo "=== Memory & Disk ==="
@@ -144,6 +153,15 @@ jobs:
           ls -la
           echo "=== Android SDK ==="
           ls -la "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" || true
+
+      - name: Upload Gradle failure log
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: gradle-build-log
+          path: gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v5

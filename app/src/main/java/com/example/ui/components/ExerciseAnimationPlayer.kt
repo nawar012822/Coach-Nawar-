@@ -323,9 +323,9 @@ fun ExerciseAnimationPlayer(
                     val stageWidth = maxWidth
                     val stageHeight = maxHeight
 
-                    val showingRemoteFrame = !useKinematicView && remoteFramePainter != null
+                    val activeRemotePainter = if (!useKinematicView) remoteFramePainter else null
 
-                    if (!showingRemoteFrame) {
+                    if (activeRemotePainter == null) {
                         if (peakPhoto != null && !useKinematicView) {
                         if (hasDualKeyframes) {
                             // Real Start-pose illustration cross-faded cleanly with real Peak-pose illustration
@@ -465,14 +465,14 @@ fun ExerciseAnimationPlayer(
                     }
 
                     // Keep existing local studio art / Canvas underneath until a remote frame succeeds.
-                    if (showingRemoteFrame && remoteFramePainter != null) {
+                    if (activeRemotePainter != null) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(SurfaceCard)
                         ) {
                             Image(
-                                painter = remoteFramePainter,
+                                painter = activeRemotePainter,
                                 contentDescription = "الحركة الحقيقية للتمرين $muscleGroupAr",
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier

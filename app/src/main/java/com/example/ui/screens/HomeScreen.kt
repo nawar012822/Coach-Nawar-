@@ -386,8 +386,8 @@ fun HomeScreen(
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                         Text(
-                                            text = if ((todaySummary?.totalSets ?: 0) > 0) {
-                                                "إطالات ${todaySummary?.completedSets ?: 0}/${todaySummary?.totalSets ?: 0}"
+                                            text = if (todaySummary.totalSets > 0) {
+                                                "إطالات ${todaySummary.completedSets}/${todaySummary.totalSets}"
                                             } else {
                                                 "يوم راحة"
                                             },
