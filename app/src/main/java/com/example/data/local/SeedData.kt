@@ -1111,7 +1111,7 @@ object SeedData {
     fun freeExerciseDbImageUrl(exerciseId: String, frame: Int): String? {
         if (frame !in 0..1) return null
         val slug = freeExerciseDbExerciseSlugs[exerciseId] ?: return null
-        return "$" + "{FREE_EXERCISE_DB_IMAGES_BASE_URL}/$" + "{slug}/$" + "{frame}.jpg"
+        return "${FREE_EXERCISE_DB_IMAGES_BASE_URL}/${slug}/${frame}.jpg"
     }
 
     val defaultPlanAssignments = listOf(
