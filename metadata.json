@@ -1,0 +1,6 @@
+{
+  "name": "Nawar كوتش",
+  "description": "تطبيق عربي داكن لإدارة تمارين PPL الأسبوعية، دليل الأجهزة أوفلاين، مؤقت الراحة، الربط مع Health Connect وساعة Oraimo، حاسبة السعرات والماء، وكوتش ذكي باللهجة المصرية عبر Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

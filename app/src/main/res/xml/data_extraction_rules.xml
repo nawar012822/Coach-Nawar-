@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Exclude internal auth/App Check stores, while backing up workout/nutrition database and user prefs -->
+        <exclude domain="sharedpref" path="." />
+        <include domain="database" path="coach_gym_offline.db" />
+        <include domain="database" path="coach_gym_offline.db-shm" />
+        <include domain="database" path="coach_gym_offline.db-wal" />
+        <include domain="file" path="datastore/coach_gym_prefs.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- Allow transferring workout/nutrition database directly to the user's new phone, never internal auth stores -->
+        <exclude domain="sharedpref" path="." />
+        <include domain="database" path="coach_gym_offline.db" />
+        <include domain="database" path="coach_gym_offline.db-shm" />
+        <include domain="database" path="coach_gym_offline.db-wal" />
+        <include domain="file" path="datastore/coach_gym_prefs.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude internal auth/App Check stores, while backing up workout/nutrition database and user prefs -->
+    <exclude domain="sharedpref" path="." />
+    <include domain="database" path="coach_gym_offline.db" />
+    <include domain="database" path="coach_gym_offline.db-shm" />
+    <include domain="database" path="coach_gym_offline.db-wal" />
+    <include domain="file" path="datastore/coach_gym_prefs.preferences_pb" />
+</full-backup-content>

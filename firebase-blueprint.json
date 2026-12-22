@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "UserProfileDoc": {
+      "title": "UserProfileDoc",
+      "description": "Private personal profile and fixed body metrics for Nawar Coach users.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this profile."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown in greetings and AI coach prompts."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional Google account email."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional HTTPS Google avatar photo URL."
+        },
+        "birthDateIso": {
+          "type": "string",
+          "description": "Optional ISO date of birth (YYYY-MM-DD)."
+        },
+        "age": {
+          "type": "integer",
+          "description": "User age in years (computed from birth date when present)."
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "User body weight in kilograms."
+        },
+        "heightCm": {
+          "type": "number",
+          "description": "User height in centimeters."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["MALE", "FEMALE"]
+        },
+        "activityLevel": {
+          "type": "string",
+          "enum": ["SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "ATHLETE"]
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["BULK", "MAINTAIN", "CUT"]
+        },
+        "waterGoalCups": {
+          "type": "integer",
+          "description": "Daily hydration goal in cups."
+        },
+        "defaultRestSeconds": {
+          "type": "integer",
+          "description": "Default rest timer duration between sets in seconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "age",
+        "weightKg",
+        "heightCm",
+        "gender",
+        "activityLevel",
+        "goal",
+        "waterGoalCups",
+        "defaultRestSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfileDoc"
+      },
+      "description": "Per-user private profile document storing fixed biometric stats."
+    }
+  }
+}
