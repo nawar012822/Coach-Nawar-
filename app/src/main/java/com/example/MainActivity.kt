@@ -100,7 +100,9 @@ import com.example.ui.theme.SurfaceCard
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.CoachGymViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
@@ -120,18 +122,31 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-            DisposableEffect(Unit) {
-                val auth = Firebase.auth
-                val listener = FirebaseAuth.AuthStateListener { state ->
-                    currentUser = state.currentUser
+            val firebaseReady = remember {
+                runCatching { FirebaseApp.getApps(this@MainActivity).isNotEmpty() }.getOrDefault(false)
+            }
+            var currentUser by remember {
+                mutableStateOf<FirebaseUser?>(
+                    if (firebaseReady) runCatching { Firebase.auth.currentUser }.getOrNull() else null
+                )
+            }
+            if (firebaseReady) {
+                DisposableEffect(Unit) {
+                    val auth = runCatching { Firebase.auth }.getOrNull()
+                    if (auth == null) {
+                        onDispose {}
+                    } else {
+                        val listener = FirebaseAuth.AuthStateListener { state ->
+                            currentUser = state.currentUser
+                        }
+                        auth.addAuthStateListener(listener)
+                        currentUser = auth.currentUser
+                        onDispose { auth.removeAuthStateListener(listener) }
+                    }
                 }
-                auth.addAuthStateListener(listener)
-                currentUser = auth.currentUser
-                onDispose { auth.removeAuthStateListener(listener) }
             }
             val user = currentUser
-            if (user == null) {
+            if (firebaseReady && user == null) {
                 LaunchedEffect(Unit) {
                     enableEdgeToEdge(
                         statusBarStyle = SystemBarStyle.dark(DarkBgStatic.toArgb()),
@@ -142,10 +157,13 @@ class MainActivity : ComponentActivity() {
                     AuthScreen(onSignedIn = { signedIn -> currentUser = signedIn })
                 }
             } else {
-                key(user.uid) {
-                    val vm: CoachGymViewModel = viewModel(key = user.uid)
-                    LaunchedEffect(user.uid) {
-                        vm.bindAuthenticatedUser(user)
+                val vmKey = user?.uid ?: "local-offline"
+                key(vmKey) {
+                    val vm: CoachGymViewModel = viewModel(key = vmKey)
+                    LaunchedEffect(user?.uid) {
+                        if (user != null) {
+                            vm.bindAuthenticatedUser(user)
+                        }
                     }
                     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
                     val darkTheme = when (themeMode) {

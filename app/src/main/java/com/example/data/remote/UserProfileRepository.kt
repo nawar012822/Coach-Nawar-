@@ -7,6 +7,7 @@ import com.example.data.model.FitnessGoal
 import com.example.data.model.Gender
 import com.example.data.model.UserProfile
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -15,28 +16,39 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 private val ISO_DATE_REGEX = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 
 class UserProfileRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth?
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        db = if (runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)) {
+            runCatching {
+                FirebaseFirestore.getInstance(
+                    context.applicationContext.getString(R.string.firestore_database_id)
+                )
+            }.getOrNull()
+        } else null,
+        auth = if (runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)) {
+            runCatching { Firebase.auth }.getOrNull()
+        } else null
     )
 
-    fun observeProfile(userId: String): Flow<UserProfile?> =
-        db.collection("users").document(userId)
+    fun observeProfile(userId: String): Flow<UserProfile?> {
+        val firestore = db ?: return emptyFlow()
+        return firestore.collection("users").document(userId)
             .snapshots()
             .map { snapshot -> snapshot.toUserProfile() }
+    }
 
     suspend fun getProfile(userId: String): Result<UserProfile?> = try {
-        val snapshot = db.collection("users").document(userId).get().await()
+        val firestore = db ?: return Result.success(null)
+        val snapshot = firestore.collection("users").document(userId).get().await()
         Result.success(snapshot.toUserProfile())
     } catch (e: CancellationException) {
         throw e
@@ -46,11 +58,12 @@ class UserProfileRepository(
     }
 
     suspend fun upsertProfile(userId: String, profile: UserProfile): Result<Unit> = try {
-        val currentUid = auth.currentUser?.uid
+        val firestore = db ?: return Result.failure(IllegalStateException("المزامنة السحابية غير مفعّلة في هذه النسخة."))
+        val currentUid = auth?.currentUser?.uid
             ?: error("يجب تسجيل الدخول بحساب Google أولاً.")
         check(currentUid == userId) { "تغيّر الحساب النشط، أعد المحاولة." }
 
-        val docRef = db.collection("users").document(userId)
+        val docRef = firestore.collection("users").document(userId)
         val existing = docRef.get().await()
 
         val safeName = profile.displayName.trim().take(80)
@@ -94,10 +107,11 @@ class UserProfileRepository(
     }
 
     suspend fun deleteProfile(userId: String): Result<Unit> = try {
-        val currentUid = auth.currentUser?.uid
+        val firestore = db ?: return Result.failure(IllegalStateException("المزامنة السحابية غير مفعّلة في هذه النسخة."))
+        val currentUid = auth?.currentUser?.uid
             ?: error("يجب تسجيل الدخول أولاً.")
         check(currentUid == userId) { "تغيّر الحساب النشط، أعد المحاولة." }
-        db.collection("users").document(userId).delete().await()
+        firestore.collection("users").document(userId).delete().await()
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e

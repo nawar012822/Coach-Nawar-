@@ -15,6 +15,7 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
@@ -56,8 +57,12 @@ private fun resolveDefaultWebClientId(context: Context): String? {
     return runCatching { context.getString(resId) }.getOrNull()?.takeIf { it.isNotBlank() }
 }
 
+private fun isFirebaseInitialized(context: Context): Boolean =
+    runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
+
 suspend fun attemptSilentGoogleSignIn(context: Context): FirebaseUser? {
-    val auth = Firebase.auth
+    if (!isFirebaseInitialized(context)) return null
+    val auth = runCatching { Firebase.auth }.getOrNull() ?: return null
     if (auth.currentUser != null) return auth.currentUser
     val activity = context.findActivity() ?: return null
     val webClientId = resolveDefaultWebClientId(context)
@@ -98,6 +103,9 @@ suspend fun attemptSilentGoogleSignIn(context: Context): FirebaseUser? {
 }
 
 suspend fun signInWithGoogleInteractive(context: Context): SignInResult {
+    if (!isFirebaseInitialized(context)) {
+        return SignInResult.Error("إعدادات Firebase غير مضمّنة في هذه النسخة.")
+    }
     val activity = context.findActivity()
         ?: return SignInResult.Error("تعذّر فتح نافذة تسجيل الدخول الآن.")
     val webClientId = resolveDefaultWebClientId(context)
@@ -230,7 +238,9 @@ private fun formatFirebaseAuthError(e: FirebaseAuthException): String = when (e.
 suspend fun signOutGoogle(context: Context, onBeforeSignOut: suspend () -> Unit = {}) {
     withContext(NonCancellable) {
         runCatching { onBeforeSignOut() }
-        Firebase.auth.signOut()
+        if (isFirebaseInitialized(context)) {
+            runCatching { Firebase.auth.signOut() }
+        }
         runCatching {
             CredentialManager.create(context.applicationContext)
                 .clearCredentialState(ClearCredentialStateRequest())
