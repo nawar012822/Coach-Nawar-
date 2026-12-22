@@ -1,0 +1,70 @@
+name: Import Coach Nawar Android source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "coach-gym-github-ready.zip"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-coach-nawar-source
+  cancel-in-progress: false
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Safely extract project archive
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil
+          import stat
+
+          archive = Path("coach-gym-github-ready.zip")
+          if not archive.is_file():
+              raise SystemExit("Project archive was not found.")
+
+          with ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  raw = info.filename
+                  name = PurePosixPath(raw)
+
+                  if name.is_absolute() or ".." in name.parts or not name.parts:
+                      raise SystemExit(f"Unsafe archive path: {raw}")
+
+                  mode = (info.external_attr >> 16) & 0o170000
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symbolic links are not allowed: {raw}")
+
+                  if info.is_dir():
+                      continue
+
+                  target = Path(*name.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(info, "r") as src, target.open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+
+          archive.unlink()
+          PY
+
+      - name: Commit extracted Android project
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No extracted project changes to commit."
+            exit 0
+          fi
+          git commit -m "Import Coach Nawar Android project source"
+          git push
