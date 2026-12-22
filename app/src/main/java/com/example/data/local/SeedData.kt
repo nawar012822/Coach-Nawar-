@@ -1003,6 +1003,117 @@ object SeedData {
         )
     )
 
+    /**
+     * Free Exercise DB image-folder mapping.
+     *
+     * The local Room entity is intentionally unchanged: keeping image metadata here avoids
+     * a database schema migration while covering both the main and supplemental seed catalogs.
+     */
+    private const val FREE_EXERCISE_DB_IMAGES_BASE_URL =
+        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises"
+
+    val freeExerciseDbExerciseSlugs = mapOf(
+        "chest_press_machine" to "Leverage_Chest_Press",
+        "dumbbell_bench_press" to "Dumbbell_Bench_Press",
+        "incline_chest_press" to "Incline_Dumbbell_Press",
+        "pec_deck_fly" to "Butterfly",
+        "cable_crossover" to "Cable_Crossover",
+        "shoulder_press_machine" to "Machine_Shoulder_Military_Press",
+        "dumbbell_shoulder_press" to "Dumbbell_Shoulder_Press",
+        "lateral_raise_dumbbell" to "Side_Lateral_Raise",
+        "lateral_raise_cable" to "Cable_Seated_Lateral_Raise",
+        "tricep_pushdown" to "Triceps_Pushdown_-_Rope_Attachment",
+        "overhead_tricep_cable" to "Cable_Rope_Overhead_Triceps_Extension",
+        "lat_pulldown" to "Wide-Grip_Lat_Pulldown",
+        "assisted_pullup" to "Band_Assisted_Pull-Up",
+        "seated_cable_row" to "Seated_Cable_Rows",
+        "chest_supported_row" to "Leverage_Iso_Row",
+        "face_pull" to "Face_Pull",
+        "reverse_pec_deck" to "Reverse_Machine_Flyes",
+        "dumbbell_bicep_curl" to "Dumbbell_Bicep_Curl",
+        "cable_bicep_curl" to "Standing_Biceps_Cable_Curl",
+        "leg_press" to "Leg_Press",
+        "goblet_squat" to "Goblet_Squat",
+        "leg_extension" to "Leg_Extensions",
+        "seated_leg_curl" to "Seated_Leg_Curl",
+        "romanian_deadlift_db" to "Romanian_Deadlift",
+        "calf_raise_machine" to "Smith_Machine_Calf_Raise",
+        "cable_crunch" to "Cable_Crunch",
+        "barbell_bench_press" to "Barbell_Bench_Press_-_Medium_Grip",
+        "smith_incline_press" to "Smith_Machine_Incline_Bench_Press",
+        "chest_dip_machine" to "Dips_-_Chest_Version",
+        "lateral_raise_machine" to "Side_Lateral_Raise",
+        "cable_front_raise" to "Front_Cable_Raise",
+        "tricep_dip_machine" to "Dip_Machine",
+        "ez_skull_crusher" to "EZ-Bar_Skullcrusher",
+        "tbar_row_machine" to "Lying_T-Bar_Row",
+        "single_arm_db_row" to "One-Arm_Dumbbell_Row",
+        "back_extension" to "Hyperextensions_Back_Extensions",
+        "preacher_curl_machine" to "Machine_Preacher_Curls",
+        "hammer_curl" to "Hammer_Curls",
+        "hack_squat_machine" to "Hack_Squat",
+        "smith_squat" to "Smith_Machine_Squat",
+        "lying_leg_curl" to "Lying_Leg_Curls",
+        "hip_thrust_machine" to "Smith_Machine_Hip_Raise",
+        "hip_abductor_machine" to "Thigh_Abductor",
+        "ab_crunch_machine" to "Ab_Crunch_Machine",
+        "hanging_leg_raise" to "Hanging_Leg_Raise",
+        "plank_hold" to "Plank",
+        "side_plank" to "Side_Bridge",
+        "stretch_chest_shoulder" to "Chest_And_Front_Of_Shoulder_Stretch",
+        "stretch_lats_back" to "Childs_Pose",
+        "stretch_lower_back" to "Cat_Stretch",
+        "stretch_hamstring_hip" to "Seated_Floor_Hamstring_Stretch",
+        "stretch_quad_calf" to "All_Fours_Quad_Stretch",
+        "stretch_neck_traps" to "Side_Neck_Stretch",
+        "decline_chest_press" to "Leverage_Decline_Chest_Press",
+        "incline_db_fly" to "Incline_Dumbbell_Flyes",
+        "arnold_press" to "Arnold_Dumbbell_Press",
+        "upright_row_cable" to "Upright_Cable_Row",
+        "close_grip_bench" to "Close-Grip_Barbell_Bench_Press",
+        "tricep_kickback_db" to "Tricep_Dumbbell_Kickback",
+        "neutral_lat_pulldown" to "Close-Grip_Front_Lat_Pulldown",
+        "straight_arm_pulldown" to "Straight-Arm_Pulldown",
+        "barbell_bent_row" to "Bent_Over_Barbell_Row",
+        "cable_shrug" to "Cable_Shrugs",
+        "ez_bar_curl" to "EZ-Bar_Curl",
+        "concentration_curl" to "Concentration_Curls",
+        "bulgarian_split_squat" to "Split_Squat_with_Dumbbells",
+        "walking_lunges" to "Dumbbell_Lunges",
+        "hip_adductor_machine" to "Cable_Hip_Adduction",
+        "seated_calf_raise" to "Seated_Calf_Raise",
+        "stretch_triceps_overhead" to "Overhead_Triceps",
+        "stretch_glute_figure4" to "Lying_Glute",
+        "stretch_cobra_abs" to "Spinal_Stretch",
+        "stretch_cross_body_shoulder" to "Shoulder_Stretch",
+        "stretch_wrist_forearm" to "Kneeling_Forearm_Stretch",
+        "stretch_biceps_wall" to "Standing_Biceps_Stretch",
+        "stretch_mid_back_hug" to "Middle_Back_Stretch",
+        "stretch_spine_twist" to "Dancers_Stretch",
+        "stretch_hip_flexor_lunge" to "Kneeling_Hip_Flexor",
+        "stretch_calf_wall" to "Calf_Stretch_Hands_Against_Wall",
+        "stretch_adductor_butterfly" to "Intermediate_Groin_Stretch",
+        "barbell_back_squat" to "Barbell_Squat",
+        "conventional_deadlift" to "Barbell_Deadlift",
+        "barbell_rdl" to "Romanian_Deadlift",
+        "pull_up" to "Band_Assisted_Pull-Up",
+        "push_up" to "Pushups",
+        "parallel_bar_dip" to "Dips_-_Chest_Version",
+        "barbell_overhead_press" to "Barbell_Shoulder_Press",
+        "glute_bridge" to "Barbell_Glute_Bridge",
+        "floor_crunch" to "Crunches",
+        "standing_calf_raise_bw" to "Standing_Calf_Raises",
+        "dumbbell_shrug" to "Dumbbell_Shrug",
+        "bodyweight_squat" to "Bodyweight_Squat"
+    )
+
+    /** Returns the verified Free Exercise DB image URL for frame 0 (start) or 1 (end). */
+    fun freeExerciseDbImageUrl(exerciseId: String, frame: Int): String? {
+        if (frame !in 0..1) return null
+        val slug = freeExerciseDbExerciseSlugs[exerciseId] ?: return null
+        return "$" + "{FREE_EXERCISE_DB_IMAGES_BASE_URL}/$" + "{slug}/$" + "{frame}.jpg"
+    }
+
     val defaultPlanAssignments = listOf(
         // Day 0: Push A (السبت)
         WorkoutPlanExerciseEntity(dayIndex = 0, exerciseId = "chest_press_machine", orderIndex = 0, targetSets = 3, targetReps = "8-10"),
