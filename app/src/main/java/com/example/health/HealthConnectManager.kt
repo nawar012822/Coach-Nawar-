@@ -114,13 +114,23 @@ class HealthConnectManager(private val context: Context) {
             val activeKcal = aggregate[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0
             val caloriesBurned = if (totalKcal > 0.0) totalKcal.toInt() else activeKcal.toInt()
 
-            val hrResponse = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = HeartRateRecord::class,
-                    timeRangeFilter = range
+            val allSamples = mutableListOf<HeartRateRecord.Sample>()
+            var pageToken: String? = null
+            var pagesRead = 0
+            do {
+                val hrResponse = client.readRecords(
+                    ReadRecordsRequest(
+                        recordType = HeartRateRecord::class,
+                        timeRangeFilter = range,
+                        pageToken = pageToken
+                    )
                 )
-            )
-            val allSamples = hrResponse.records.flatMap { it.samples }
+                hrResponse.records.forEach { record ->
+                    allSamples.addAll(record.samples)
+                }
+                pageToken = hrResponse.pageToken
+                pagesRead++
+            } while (!pageToken.isNullOrEmpty() && pagesRead < 50)
             val latestBpm = allSamples.maxByOrNull { it.time }?.beatsPerMinute?.toInt() ?: 0
 
             val hasData = steps > 0L || caloriesBurned > 0 || latestBpm > 0

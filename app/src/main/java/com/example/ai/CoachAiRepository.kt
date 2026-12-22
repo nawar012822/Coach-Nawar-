@@ -35,7 +35,7 @@ import org.json.JSONObject
 import java.util.Locale
 
 private const val TAG = "CoachAiRepository"
-private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val PRIMARY_TIMEOUT_MS = 12_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
 private const val STABLE_MODEL_NAME = "gemini-2.5-flash"
 private const val STABLE_LITE_MODEL_NAME = "gemini-2.5-flash-lite"

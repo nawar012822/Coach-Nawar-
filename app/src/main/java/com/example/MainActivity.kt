@@ -234,6 +234,7 @@ private fun CoachGymApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshTodayDateIfNeeded()
+                viewModel.refreshHealthConnect()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

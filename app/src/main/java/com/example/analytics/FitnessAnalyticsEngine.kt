@@ -113,7 +113,7 @@ object FitnessAnalyticsEngine {
             val byDate = entries.groupBy { it.second.dateIso }.toSortedMap()
 
             val points = byDate.map { (dateIso, dayEntries) ->
-                val maxEntry = dayEntries.maxByOrNull { it.third.first }!!
+                val maxEntry = dayEntries.maxBy { it.third.first }
                 val best1Rm = dayEntries.maxOf { estimate1Rm(it.third.first, it.third.second) }
                 val volume = dayEntries.sumOf { it.third.first * it.third.second }
                 ExerciseProgressPoint(

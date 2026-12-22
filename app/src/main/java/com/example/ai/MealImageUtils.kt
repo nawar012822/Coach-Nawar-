@@ -15,15 +15,15 @@ import kotlin.math.max
 object MealImageUtils {
     private const val MAX_DIMENSION = 1024
 
-    fun decodeScaledBitmapFromUri(context: Context, uri: Uri): Bitmap? {
+    fun decodeScaledBitmapFromUri(context: Context, uri: Uri): Bitmap? = runCatching {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { stream ->
             BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: return null
+        } ?: return@runCatching null
 
         val maxSide = max(bounds.outWidth, bounds.outHeight)
-        if (maxSide <= 0) return null
+        if (maxSide <= 0) return@runCatching null
 
         var sampleSize = 1
         while (maxSide / sampleSize > MAX_DIMENSION * 2) {
@@ -33,7 +33,7 @@ object MealImageUtils {
         val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
         val raw = resolver.openInputStream(uri)?.use { stream ->
             BitmapFactory.decodeStream(stream, null, decodeOpts)
-        } ?: return null
+        } ?: return@runCatching null
 
         val rotationDegrees = runCatching {
             resolver.openInputStream(uri)?.use { exifStream ->
@@ -52,12 +52,15 @@ object MealImageUtils {
         val upright = if (rotationDegrees != 0f) {
             val matrix = Matrix().apply { postRotate(rotationDegrees) }
             Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+                .also { if (it !== raw) raw.recycle() }
         } else {
             raw
         }
 
-        return scaleDownIfNeeded(upright)
-    }
+        scaleDownIfNeeded(upright).also { scaled ->
+            if (scaled !== upright) upright.recycle()
+        }
+    }.getOrNull()
 
     fun scaleDownIfNeeded(bitmap: Bitmap): Bitmap {
         val w = bitmap.width

@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.example.ai.AiStreamChunk
 import com.example.ai.CoachAction
 import com.example.ai.CoachActionParser
@@ -471,19 +472,23 @@ class CoachGymViewModel(application: Application) : AndroidViewModel(application
         // Always refresh built-in catalog so newly added machines/plank/stretches appear immediately
         workoutDao.upsertCatalog(SeedData.exerciseCatalog + ExtraExerciseSeed.items)
         val scheduleVersion = prefs.getScheduleVersion()
-        if (workoutDao.planCount() == 0 || scheduleVersion < 9) {
+        if (workoutDao.planCount() == 0) {
             // النهاردة = يوم الراحة (slot 2) → بكرة رجل، وبعده علوي، وبعده راحة، وبعدها دفع وسحب...
             applyRollingCycleSeed(todaySlot = 2)
             prefs.saveScheduleMeta(version = 9, label = "يومين لعب ويوم راحة")
+        } else if (scheduleVersion < 9) {
+            prefs.saveScheduleMeta(version = 9, label = prefs.activeSplitLabel.first())
         }
     }
 
     /** يطبّق دورة الـ6 أيام (يومين لعب + راحة) ويظبط المرساة بحيث النهاردة = [todaySlot]. */
     private suspend fun applyRollingCycleSeed(todaySlot: Int) {
-        workoutDao.clearAllPlanExercises()
-        workoutDao.upsertDays(SeedData.twoOnOneOffDays)
-        workoutDao.deleteDaysFrom(SeedData.CYCLE_LENGTH)
-        workoutDao.insertPlanExercises(SeedData.twoOnOneOffAssignments)
+        db.withTransaction {
+            workoutDao.clearAllPlanExercises()
+            workoutDao.upsertDays(SeedData.twoOnOneOffDays)
+            workoutDao.deleteDaysFrom(SeedData.CYCLE_LENGTH)
+            workoutDao.insertPlanExercises(SeedData.twoOnOneOffAssignments)
+        }
         val slot = todaySlot.coerceIn(0, SeedData.CYCLE_LENGTH - 1)
         prefs.saveCycle(SeedData.CYCLE_LENGTH, LocalDate.now().minusDays(slot.toLong()).toString())
         prefs.saveOverrideTodayDayIndex(-1)
@@ -953,15 +958,17 @@ class CoachGymViewModel(application: Application) : AndroidViewModel(application
 
     fun applySchedulePreset(preset: CustomSchedulePreset) {
         viewModelScope.launch {
-            workoutDao.clearAllPlanExercises()
             when (preset) {
                 CustomSchedulePreset.TWO_ON_ONE_OFF -> {
                     applyRollingCycleSeed(todaySlot = 0)
                 }
                 CustomSchedulePreset.PPL -> {
                     useWeeklyCycle()
-                    workoutDao.upsertDays(SeedData.defaultPplDays)
-                    workoutDao.insertPlanExercises(SeedData.defaultPlanAssignments)
+                    db.withTransaction {
+                        workoutDao.clearAllPlanExercises()
+                        workoutDao.upsertDays(SeedData.defaultPplDays)
+                        workoutDao.insertPlanExercises(SeedData.defaultPlanAssignments)
+                    }
                 }
             }
             prefs.saveActiveSplitLabel(preset.labelAr)
@@ -1002,9 +1009,11 @@ class CoachGymViewModel(application: Application) : AndroidViewModel(application
                 p.copy(id = 0, dayIndex = (p.dayIndex + shift) % 7)
             }
 
-            workoutDao.clearAllPlanExercises()
-            workoutDao.upsertDays(shiftedDays)
-            workoutDao.insertPlanExercises(shiftedPlans)
+            db.withTransaction {
+                workoutDao.clearAllPlanExercises()
+                workoutDao.upsertDays(shiftedDays)
+                workoutDao.insertPlanExercises(shiftedPlans)
+            }
             prefs.saveOverrideTodayDayIndex(-1)
             val realToday = calendarTodayDayIndex
             _selectedDayIndex.value = realToday
@@ -1046,9 +1055,11 @@ class CoachGymViewModel(application: Application) : AndroidViewModel(application
                 defaultSets = preferredSets
             )
             useWeeklyCycle()
-            workoutDao.clearAllPlanExercises()
-            workoutDao.upsertDays(days)
-            workoutDao.insertPlanExercises(assignments)
+            db.withTransaction {
+                workoutDao.clearAllPlanExercises()
+                workoutDao.upsertDays(days)
+                workoutDao.insertPlanExercises(assignments)
+            }
             val label = "تركيز مخصص ($trainingDaysPerWeek أيام • $preferredSets مجموعات)"
             prefs.saveActiveSplitLabel(label)
             postMessage("تم تطبيق جدول التركيز المخصص مع الحفاظ على تاريخك الرياضي!")
@@ -1166,9 +1177,11 @@ class CoachGymViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             useWeeklyCycle()
-            workoutDao.clearAllPlanExercises()
-            workoutDao.upsertDays(dayEntities)
-            workoutDao.insertPlanExercises(planEntities)
+            db.withTransaction {
+                workoutDao.clearAllPlanExercises()
+                workoutDao.upsertDays(dayEntities)
+                workoutDao.insertPlanExercises(planEntities)
+            }
             prefs.saveActiveSplitLabel(plan.planTitleAr)
 
             chatDao.insertMessage(

@@ -323,7 +323,10 @@ fun ExerciseAnimationPlayer(
                     val stageWidth = maxWidth
                     val stageHeight = maxHeight
 
-                    if (peakPhoto != null && !useKinematicView) {
+                    val showingRemoteFrame = !useKinematicView && remoteFramePainter != null
+
+                    if (!showingRemoteFrame) {
+                        if (peakPhoto != null && !useKinematicView) {
                         if (hasDualKeyframes) {
                             // Real Start-pose illustration cross-faded cleanly with real Peak-pose illustration
                             Image(
@@ -459,17 +462,25 @@ fun ExerciseAnimationPlayer(
                         }
                     }
 
+                    }
+
                     // Keep existing local studio art / Canvas underneath until a remote frame succeeds.
-                    if (!useKinematicView && remoteFramePainter != null) {
-                        Image(
-                            painter = remoteFramePainter,
-                            contentDescription = "الحركة الحقيقية للتمرين $muscleGroupAr",
-                            contentScale = ContentScale.Fit,
+                    if (showingRemoteFrame && remoteFramePainter != null) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(8.dp)
-                                .testTag("free_exercise_db_frame")
-                        )
+                                .background(SurfaceCard)
+                        ) {
+                            Image(
+                                painter = remoteFramePainter,
+                                contentDescription = "الحركة الحقيقية للتمرين $muscleGroupAr",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp)
+                                    .testTag("free_exercise_db_frame")
+                            )
+                        }
                     }
 
                     // Top Status Row
